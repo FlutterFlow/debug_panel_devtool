@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterflow_debug_panel/src/widgets/debug_tree_view.dart';
 import 'package:flutterflow_debug_panel/src/widgets/node_widget.dart';
 import 'package:flutterflow_tree_view/flutterflow_tree_view.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import 'action_text.dart';
 import 'styled_tooltip.dart';
@@ -170,7 +171,7 @@ class NarrowModalFieldContent extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    _buildCompatibleIcon(
                       iconData,
                       color: context.theme.primaryText,
                       size: 16,
@@ -202,7 +203,7 @@ class NarrowModalFieldContent extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(
+                _buildCompatibleIcon(
                   iconData,
                   color: hasLink
                       ? context.theme.highlight
@@ -381,7 +382,7 @@ TreeNode narrowModalSection(
   BuildContext context, {
   required String sectionTitle,
   String? subtitle,
-  IconData? icon,
+  FaIconData? icon,
   required List<TreeNode> childrenNodes,
   bool isSubLevel = false,
 }) =>
@@ -391,7 +392,7 @@ TreeNode narrowModalSection(
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(
+              FaIcon(
                 icon,
                 color: isSubLevel
                     ? context.theme.secondaryText
@@ -428,3 +429,31 @@ TreeNode narrowModalSection(
         'name': sectionTitle,
       },
     );
+
+Widget _buildCompatibleIcon(
+  Object? icon, {
+  double? size,
+  Color? color,
+}) {
+  if (icon is FaIconData) {
+    return FaIcon(
+      icon,
+      size: size,
+      color: color,
+    );
+  }
+
+  if (icon is IconData) {
+    return Icon(
+      icon,
+      size: size,
+      color: color,
+    );
+  }
+
+  return Icon(
+    Icons.question_mark_rounded,
+    size: size,
+    color: color,
+  );
+}
