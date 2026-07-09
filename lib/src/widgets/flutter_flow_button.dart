@@ -4,7 +4,6 @@ import 'package:flutterflow_debug_panel/src/utils/ff_utils.dart';
 import 'package:flutterflow_debug_panel/src/widgets/styled_tooltip.dart';
 import 'package:flutterflow_debug_panel/src/themes/flutter_flow_default_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class FlutterFlowButtonOptions {
   const FlutterFlowButtonOptions({
@@ -698,7 +697,7 @@ class _FlutterFlowButtonState extends State<FlutterFlowButton> {
 
     if ((widget.icon != null || widget.iconData != null) && !loading) {
       Widget icon = widget.icon ??
-          FaIcon(
+          Icon(
             widget.iconData!,
             size: widget.options.iconSize,
             color: widget.options.iconColor,
