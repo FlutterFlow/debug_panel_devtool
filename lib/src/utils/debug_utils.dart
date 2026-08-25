@@ -65,18 +65,18 @@ const kDebugDataTypeNames = {
 ///
 /// The keys of the map are instances of the [DebugDataField_ParamType] enum,
 /// and the values are icons representing the parameter types.
-final kFFDebugDataTypeToIconMap = {
-  DebugDataField_ParamType.INT: FontAwesomeIcons.hashtag,
-  DebugDataField_ParamType.DOUBLE: FontAwesomeIcons.percent,
+final kFFDebugDataTypeToIconMap = <DebugDataField_ParamType, IconData>{
+  DebugDataField_ParamType.INT: FontAwesomeIcons.hashtag.data,
+  DebugDataField_ParamType.DOUBLE: FontAwesomeIcons.percent.data,
   DebugDataField_ParamType.STRING: FFIcons.fonts,
   DebugDataField_ParamType.BOOL: Icons.toggle_on_outlined,
   DebugDataField_ParamType.DATE_TIME: Icons.access_time_sharp,
   DebugDataField_ParamType.DATE_TIME_RANGE: Icons.calendar_today_rounded,
   DebugDataField_ParamType.LAT_LNG: Icons.location_pin,
   DebugDataField_ParamType.COLOR: Icons.color_lens_outlined,
-  DebugDataField_ParamType.FF_PLACE: FontAwesomeIcons.addressCard,
+  DebugDataField_ParamType.FF_PLACE: FontAwesomeIcons.addressCard.data,
   DebugDataField_ParamType.FF_UPLOADED_FILE: FFIcons.uploaded_file,
-  DebugDataField_ParamType.JSON: FontAwesomeIcons.database,
+  DebugDataField_ParamType.JSON: FontAwesomeIcons.database.data,
   DebugDataField_ParamType.DATA_STRUCT: FFIcons.data_types,
   DebugDataField_ParamType.ENUM: FFIcons.data_types,
   DebugDataField_ParamType.DOCUMENT_REFERENCE: FFIcons.database,

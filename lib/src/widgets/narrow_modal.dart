@@ -122,7 +122,7 @@ class NarrowModalFieldContent extends StatelessWidget {
         dataField.hasListValue() ||
         dataField.hasMapValue());
 
-    final iconData = isList
+    final IconData iconData = isList
         ? FFIcons.list
         : isDataStruct
             ? FFIcons.data_types
