@@ -42,6 +42,22 @@ void main() {
     expect(ActionStep.parse({'step': 4}), isNull);
   });
 
+  test('a long run keeps its failure and counts the steps it left out', () {
+    final store = ActionTraceStore();
+    for (var i = 1; i <= 350; i++) {
+      store
+        ..addEvent(event(i, 'running'), at: clock)
+        ..addEvent(event(i, i == 10 ? 'failed' : 'done'), at: clock);
+    }
+    store
+      ..addEvent({'step': 'ff_action_v1|Button_go|1-0||unsent|7'}, at: clock)
+      ..addEvent({'step': 4}, at: clock);
+    final run = store.runs.single;
+    expect(run.steps, hasLength(300));
+    expect(run.failures, 1);
+    expect(run.notShown, 57);
+  });
+
   test('links a step to its action flow, with the steps beside it', () {
     final run = store.runs.single;
     Uri link(String title) =>

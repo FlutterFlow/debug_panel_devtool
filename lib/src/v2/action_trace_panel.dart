@@ -233,6 +233,7 @@ class _ActionTracePanelState extends State<ActionTracePanel> {
   List<Widget> _runCells(PanelTheme t, _Item item) {
     final run = item.run;
     final count = run.steps.length;
+    final total = count + run.notShown;
     return [
       Icon(FFIcons.actions, size: _kLeadingWidth, color: t.foreground),
       const SizedBox(width: 8),
@@ -249,7 +250,8 @@ class _ActionTracePanelState extends State<ActionTracePanel> {
             ),
             Text(
               '${_startTime.format(run.startedAt)} · '
-              '$count ${count == 1 ? 'step' : 'steps'}',
+              '${total > count ? '$count of ' : ''}'
+              '$total ${total == 1 ? 'step' : 'steps'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: t.meta,

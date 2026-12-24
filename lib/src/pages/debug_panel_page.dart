@@ -30,13 +30,10 @@ class _DebugPanelPageState extends State<DebugPanelPage> {
     vmService = await serviceManager.onServiceAvailable;
     extensionEventSubscription = vmService.onExtensionEvent.listen((event) {
       if (event.extensionKind == kActionTraceEvent) {
-        final step = ActionStep.parse(event.extensionData!.data);
-        if (step != null) {
-          _actions.add(
-            step,
-            at: DateTime.fromMillisecondsSinceEpoch(event.timestamp!),
-          );
-        }
+        _actions.addEvent(
+          event.extensionData!.data,
+          at: DateTime.fromMillisecondsSinceEpoch(event.timestamp!),
+        );
         return;
       }
       // Check whether it's a FlutterFlow debug data event.

@@ -92,6 +92,12 @@ class ActionRun {
   /// First start to latest event: steps can overlap, so they don't sum.
   Duration get elapsed => _lastAt.difference(startedAt);
 
+  int _unsent = 0, _dropped = 0;
+
+  /// Steps that ran and aren't in [steps]: the app reports only so many a
+  /// second, and the store keeps only so many.
+  int get notShown => _unsent + _dropped;
+
   bool get isRunning => steps.any((s) => s.status == TraceStatus.running);
 
   /// An error inside a block also fails the step that called it: one failure.
@@ -146,12 +152,31 @@ class ActionRun {
 
 class ActionTraceStore extends ChangeNotifier {
   static const _maxSteps = 300;
+  static final _unsent = RegExp(
+    r'^ff_action_v1\|[\w-]{1,128}\|(\d{1,20}-\d{1,16})\|\|unsent\|(\d{1,12})$',
+  );
 
   final _runs = <String, ActionRun>{};
   int _stepCount = 0;
 
   /// Latest trigger first; each run keeps its own execution order.
   List<ActionRun> get runs => _runs.values.toList().reversed.toList();
+
+  /// Reads one event the app posted, ignoring what isn't a trace.
+  void addEvent(Map<String, dynamic> event, {required DateTime at}) {
+    final step = ActionStep.parse(event);
+    if (step != null) {
+      add(step, at: at);
+      return;
+    }
+    final message = event['step'];
+    final m = message is String ? _unsent.firstMatch(message) : null;
+    final run = _runs[m?[1]];
+    if (m != null && run != null) {
+      run._unsent = int.parse(m[2]!);
+      notifyListeners();
+    }
+  }
 
   void add(ActionStep step, {required DateTime at}) {
     var run = _runs[step.run];
@@ -174,7 +199,16 @@ class ActionTraceStore extends ChangeNotifier {
       .._lastAt = at;
     if (!known && ++_stepCount > _maxSteps) {
       final oldest = _runs.values.first;
-      final evicted = oldest._steps.keys.first;
+      // What failed, and what still runs, outlasts the steps that went well.
+      final evicted = oldest.steps
+          .firstWhere(
+            (s) =>
+                s.status != TraceStatus.failed &&
+                s.status != TraceStatus.running,
+            orElse: () => oldest.steps.first,
+          )
+          .id;
+      oldest._dropped++;
       oldest._steps.remove(evicted);
       oldest._stepStarts.remove(evicted);
       if (oldest._steps.isEmpty) {
