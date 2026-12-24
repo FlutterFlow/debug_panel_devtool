@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutterflow_debug_panel/src/utils/action_trace.dart';
 import 'package:flutterflow_debug_panel/src/utils/debug_utils.dart';
-import 'package:flutterflow_debug_panel/src/widgets/debug_variables_panel.dart';
+import 'package:flutterflow_debug_panel/src/v2/action_trace_panel.dart';
+import 'package:flutterflow_debug_panel/src/v2/panel_ui.dart';
+import 'package:flutterflow_debug_panel/src/v2/variables_view.dart';
+import 'package:flutterflow_debug_panel/src/utils/ff_icons.dart';
 import 'package:devtools_extensions/devtools_extensions.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vm_service/vm_service.dart';
@@ -19,11 +22,23 @@ class DebugPanelPage extends StatefulWidget {
 class _DebugPanelPageState extends State<DebugPanelPage> {
   late final StreamSubscription extensionEventSubscription;
   late final VmService vmService;
+  final _actions = ActionTraceStore();
+  bool _showActions = false;
 
   /// Handles the application event.
   Future<void> _appEventHandler() async {
     vmService = await serviceManager.onServiceAvailable;
     extensionEventSubscription = vmService.onExtensionEvent.listen((event) {
+      if (event.extensionKind == kActionTraceEvent) {
+        final step = ActionStep.parse(event.extensionData!.data);
+        if (step != null) {
+          _actions.add(
+            step,
+            at: DateTime.fromMillisecondsSinceEpoch(event.timestamp!),
+          );
+        }
+        return;
+      }
       // Check whether it's a FlutterFlow debug data event.
       final isUpdateEvent =
           event.extensionKind == 'ext.flutterflow_debug_panel.updateDebugData';
@@ -46,6 +61,7 @@ class _DebugPanelPageState extends State<DebugPanelPage> {
   void dispose() {
     extensionEventSubscription.cancel();
     vmService.dispose();
+    _actions.dispose();
     // Re-enable the browser's default context menu.
     BrowserContextMenu.enableContextMenu();
     super.dispose();
@@ -54,13 +70,34 @@ class _DebugPanelPageState extends State<DebugPanelPage> {
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
         create: (context) => variableDebugData,
-        child: DebugVariablesPanel(
-          listGradientColor: Theme.of(context).scaffoldBackgroundColor,
-          onEvent: (name, params) {
-            if (kDebugMode) {
-              debugPrint('$name, $params');
-            }
-          },
+        child: Material(
+          color: PanelTheme.of(context).card,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: PanelTabs(
+                    tabs: const [
+                      (label: 'Variables', icon: PanelIcons.variable),
+                      (label: 'Actions', icon: FFIcons.actions),
+                    ],
+                    selected: _showActions ? 1 : 0,
+                    onSelect: (index) =>
+                        setState(() => _showActions = index == 1),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _showActions
+                    ? ActionTracePanel(store: _actions)
+                    : const VariablesView(),
+              ),
+            ],
+          ),
         ),
       );
 }
