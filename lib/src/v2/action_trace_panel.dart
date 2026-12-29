@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -34,6 +35,13 @@ class ActionTracePanel extends StatefulWidget {
 }
 
 class _ActionTracePanelState extends State<ActionTracePanel> {
+  /// An app can report hundreds of updates a second.
+  static const _refreshInterval = Duration(milliseconds: 200);
+
+  /// Runs for [_refreshInterval] after each refresh.
+  Timer? _refreshTimer;
+  bool _stale = false;
+
   final _search = TextEditingController();
 
   /// Runs toggled away from [_expandedByDefault].
@@ -42,50 +50,97 @@ class _ActionTracePanelState extends State<ActionTracePanel> {
   bool _failedOnly = false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.store.addListener(_onStoreChanged);
+  }
+
+  @override
+  void didUpdateWidget(ActionTracePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      oldWidget.store.removeListener(_onStoreChanged);
+      widget.store.addListener(_onStoreChanged);
+    }
+  }
+
+  void _onStoreChanged() {
+    if (_refreshTimer?.isActive ?? false) {
+      _stale = true;
+    } else {
+      _refresh();
+    }
+  }
+
+  void _refresh() {
+    setState(() => _stale = false);
+    _refreshTimer = Timer(_refreshInterval, () {
+      if (_stale) _refresh();
+    });
+  }
+
+  void _clear() {
+    widget.store.clear();
+    setState(() {});
+  }
+
+  @override
   void dispose() {
+    _refreshTimer?.cancel();
+    widget.store.removeListener(_onStoreChanged);
     _search.dispose();
     super.dispose();
   }
 
+  /// What the tab last showed. While hidden it keeps this instead of building
+  /// every update nobody sees.
+  Widget? _shown;
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.store,
-        builder: (context, _) {
-          final runs = widget.store.runs;
-          if (runs.isEmpty) {
-            return const PanelEmptyState(
-              icon: FFIcons.actions,
-              title: 'No actions yet',
-              message: 'Interact with your app to see which actions run.',
-            );
-          }
-          final items = _items(runs);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _toolbar(hasFailures: runs.any((r) => r.failures > 0)),
-              Expanded(
-                child: items.isEmpty
-                    ? const PanelEmptyState(
-                        icon: PanelIcons.searchX,
-                        title: 'No matching actions',
-                        message: 'Try another search or show every run.',
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) => _row(
-                          context,
-                          items[index],
-                          first: index == 0,
-                          rail: _rail(items, index),
-                        ),
-                      ),
-              ),
-            ],
-          );
-        },
+  Widget build(BuildContext context) {
+    if (Visibility.of(context)) {
+      _shown = _content(context);
+    }
+    return _shown ?? const SizedBox.shrink();
+  }
+
+  Widget _content(BuildContext context) {
+    final runs = widget.store.runs;
+    if (runs.isEmpty) {
+      return const PanelEmptyState(
+        icon: FFIcons.actions,
+        title: 'No actions yet',
+        message: 'Interact with your app to see which actions run. If nothing '
+            'shows up, run it again from the latest FlutterFlow with debug '
+            'logging enabled.',
       );
+    }
+    final items = _items(runs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _toolbar(hasFailures: runs.any((r) => r.failures > 0)),
+        Expanded(
+          child: items.isEmpty
+              ? const PanelEmptyState(
+                  icon: PanelIcons.searchX,
+                  title: 'No matching actions',
+                  message: 'Try another search or show every run.',
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => _row(
+                    context,
+                    items[index],
+                    first: index == 0,
+                    rail: _rail(items, index),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 
   /// The visible rows. A run whose name matches the search keeps every step;
   /// otherwise only its matching steps show.
@@ -146,7 +201,7 @@ class _ActionTracePanelState extends State<ActionTracePanel> {
           PanelIconButton(
             icon: PanelIcons.trash,
             tooltip: 'Clear actions',
-            onPressed: widget.store.clear,
+            onPressed: _clear,
           ),
         ],
       );

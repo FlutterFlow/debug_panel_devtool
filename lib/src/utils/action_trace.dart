@@ -41,6 +41,8 @@ class ActionStep {
     r'^ff_action_v1\|([\w-]{1,128})\|(\d{1,20}-\d{1,16})\|(\d{0,16})\|(\d{1,16})\|([\w-]{1,128})\|(\d{1,5})\|(running|done|dispatched|stopped|failed|yes|no)\|(\d{1,12})\|(set|null|)$',
   );
 
+  static final _projectId = RegExp(r'^[\w-]{1,128}$');
+
   static ActionStep? parse(Map<String, dynamic> event) {
     final message = event['step'];
     if (message is! String || message.length > 400) {
@@ -50,6 +52,7 @@ class ActionStep {
     if (m == null) {
       return null;
     }
+    final project = '${event['project'] ?? ''}';
     return ActionStep(
       m[1]!,
       m[2]!,
@@ -62,7 +65,7 @@ class ActionStep {
       parent: m[3]!,
       title: '${event['title'] ?? ''}',
       runTitle: '${event['run_title'] ?? ''}',
-      project: '${event['project'] ?? ''}',
+      project: _projectId.hasMatch(project) ? project : '',
     );
   }
 }
@@ -198,25 +201,34 @@ class ActionTraceStore extends ChangeNotifier {
       .._stepStarts.putIfAbsent(step.id, () => at)
       .._lastAt = at;
     if (!known && ++_stepCount > _maxSteps) {
-      final oldest = _runs.values.first;
-      // What failed, and what still runs, outlasts the steps that went well.
-      final evicted = oldest.steps
-          .firstWhere(
-            (s) =>
-                s.status != TraceStatus.failed &&
-                s.status != TraceStatus.running,
-            orElse: () => oldest.steps.first,
-          )
-          .id;
-      oldest._dropped++;
-      oldest._steps.remove(evicted);
-      oldest._stepStarts.remove(evicted);
-      if (oldest._steps.isEmpty) {
-        _runs.remove(oldest.id);
-      }
-      _stepCount--;
+      _dropOldest();
     }
     notifyListeners();
+  }
+
+  /// What failed, and what still runs, outlasts the steps that went well, in
+  /// whichever run they are.
+  void _dropOldest() {
+    var run = _runs.values.first;
+    var dropped = run.steps.first;
+    search:
+    for (final r in _runs.values) {
+      for (final step in r.steps) {
+        if (step.status != TraceStatus.failed &&
+            step.status != TraceStatus.running) {
+          run = r;
+          dropped = step;
+          break search;
+        }
+      }
+    }
+    run._dropped++;
+    run._steps.remove(dropped.id);
+    run._stepStarts.remove(dropped.id);
+    if (run._steps.isEmpty) {
+      _runs.remove(run.id);
+    }
+    _stepCount--;
   }
 
   void clear() {

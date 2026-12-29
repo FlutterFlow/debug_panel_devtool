@@ -89,9 +89,14 @@ class _DebugPanelPageState extends State<DebugPanelPage> {
                 ),
               ),
               Expanded(
-                child: _showActions
-                    ? ActionTracePanel(store: _actions)
-                    : const VariablesView(),
+                child: IndexedStack(
+                  sizing: StackFit.expand,
+                  index: _showActions ? 1 : 0,
+                  children: [
+                    const VariablesView(),
+                    ActionTracePanel(store: _actions),
+                  ],
+                ),
               ),
             ],
           ),

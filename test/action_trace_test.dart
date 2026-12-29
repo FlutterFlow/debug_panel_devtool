@@ -9,17 +9,19 @@ Map<String, dynamic> event(
   String parent = '',
   String title = 'Step',
   int ms = 5,
+  int run = 0,
+  String project = 'shop-1',
 }) =>
     {
-      'step': 'ff_action_v1|Button_go|1-0|$parent|$id|key$id|0|$status|$ms|',
+      'step': 'ff_action_v1|Button_go|1-$run|$parent|$id|key$id|0|$status|$ms|',
       'title': title,
       'run_title': 'Pay · On Tap',
-      'project': 'shop-1',
+      'project': project,
     };
 
 void main() {
   late ActionTraceStore store;
-  var clock = DateTime(2026, 12, 23, 14, 5, 9);
+  late DateTime clock;
 
   void send(Map<String, dynamic> data) {
     clock = clock.add(const Duration(milliseconds: 10));
@@ -27,6 +29,7 @@ void main() {
   }
 
   setUp(() {
+    clock = DateTime(2026, 12, 23, 14, 5, 9);
     store = ActionTraceStore();
     send(event(1, 'running', title: 'Process payment'));
     send(event(2, 'running', parent: '1', title: 'Charge card'));
@@ -58,6 +61,32 @@ void main() {
     expect(run.notShown, 57);
   });
 
+  test('an old failure outlasts the newer steps that went well', () {
+    final store = ActionTraceStore()
+      ..addEvent(event(1, 'running'), at: clock)
+      ..addEvent(event(1, 'failed'), at: clock);
+    for (var i = 1; i <= 310; i++) {
+      store
+        ..addEvent(event(i, 'running', run: 1), at: clock)
+        ..addEvent(event(i, 'done', run: 1), at: clock);
+    }
+    final [loop, tap] = store.runs;
+    expect(tap.failures, 1);
+    expect(loop.steps, hasLength(299));
+    expect(loop.steps.first.id, '12');
+    expect(loop.notShown, 11);
+  });
+
+  test('links only to a well-formed project id', () {
+    for (final project in ['', 'shop/../other', 'shop?tab=1', 'a' * 129]) {
+      final run = (ActionTraceStore()
+            ..addEvent(event(1, 'running', project: project), at: clock))
+          .runs
+          .single;
+      expect(run.link(run.steps.single), isNull, reason: project);
+    }
+  });
+
   test('links a step to its action flow, with the steps beside it', () {
     final run = store.runs.single;
     Uri link(String title) =>
@@ -71,6 +100,56 @@ void main() {
       link('Charge card').queryParameters['actionTrace'],
       'key2.0.failed',
     );
+  });
+
+  testWidgets('a burst redraws the list a few times and ends up to date',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ActionTracePanel(store: store))),
+    );
+    final drawn = <String>{};
+    void look() => drawn.add(
+          tester.widget<Text>(find.textContaining('PM · ')).data!,
+        );
+    for (var id = 10; id < 110; id++) {
+      send(event(id, 'running'));
+      await tester.pump(const Duration(milliseconds: 10));
+      look();
+    }
+    expect(drawn.length, inInclusiveRange(5, 6));
+    await tester.pump(const Duration(milliseconds: 200));
+    look();
+    expect(drawn.last, endsWith('103 steps'));
+  });
+
+  testWidgets('a hidden tab keeps its search and skips updates',
+      (tester) async {
+    Future<void> show({required bool actions}) => tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: IndexedStack(
+                index: actions ? 0 : 1,
+                children: [
+                  ActionTracePanel(store: store),
+                  const Text('Other tab'),
+                ],
+              ),
+            ),
+          ),
+        );
+    await show(actions: true);
+    await tester.enterText(find.byType(TextField), 'show');
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await show(actions: false);
+    send(event(4, 'running', title: 'Show receipt'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Show receipt', skipOffstage: false), findsNothing);
+
+    await show(actions: true);
+    expect(find.text('show'), findsOneWidget);
+    expect(find.text('Show receipt'), findsOneWidget);
+    expect(find.text('Charge card'), findsNothing);
   });
 
   testWidgets('names, nests, filters and clears runs', (tester) async {

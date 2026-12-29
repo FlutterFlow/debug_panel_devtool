@@ -120,8 +120,19 @@ class _VariablesViewState extends State<VariablesView> {
     return rows;
   }
 
+  /// What the tab last showed. While hidden it keeps this instead of building
+  /// every update nobody sees.
+  Widget? _shown;
+
   @override
   Widget build(BuildContext context) {
+    if (Visibility.of(context)) {
+      _shown = _content(context);
+    }
+    return _shown ?? const SizedBox.shrink();
+  }
+
+  Widget _content(BuildContext context) {
     final tree =
         context.watch<VariableDebugData>().toTreeNode(context, _treeController);
     if (!tree.any((section) => section.children?.isNotEmpty ?? false)) {
